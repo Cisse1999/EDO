@@ -1,7 +1,8 @@
-# Équations différentielles en Python
+# Équations différentielles en Python et simulation avec NetLogo
 
 - [Travail 1](Travail_1/README.md) — Comparaison d’Euler, de Heun et de RK4 sur quatre modèles. Les équations et paramètres sont regroupés dans [modeles.py](Travail_1/modeles.py).
 - [Travail 2](Travail_2.md) — Étude descriptive de la grippe dans un internat anglais en 1978.
+- [Simulation NetLogo](NetLogo/README.md) — Ouvrir [Grippe.nlogo](NetLogo/Grippe.nlogo) avec NetLogo 6.4, puis cliquer sur **Initialiser** et **Lecture / Pause**.
 
 ## Reproduire les résultats
 
