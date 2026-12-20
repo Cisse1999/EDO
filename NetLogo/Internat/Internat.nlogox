@@ -1,0 +1,350 @@
+<?xml version='1.0' encoding='utf-8'?>
+<model version="NetLogo 7.0.4" snapToGrid="true">
+  <code>globals [jour pic jour-pic cumul demande manque deficit fin-vague archives
+  nb-s nb-i nb-r nb-v nb-h capacite facteur couverture config]
+turtles-own [etat besoin? lit?]
+
+to setup
+  clear-all
+  set config reglages
+  set fin-vague -1
+  set archives [3 8 26 76 225 298 258 233 189 128 68 29 14 4]
+  set capacite ifelse-value (scenario = "Lits limites") [5] [lits]
+  set facteur 1
+  set couverture 0
+  if member? scenario ["Vaccination" "Combinaison" "Libre"] [ set couverture vaccin-pct ]
+  if member? scenario ["Masques" "Combinaison" "Libre"] [ set facteur facteur * (1 - masque-pct / 100) ]
+  if member? scenario ["Isolement" "Combinaison" "Libre"] [ set facteur facteur * (1 - isolement-pct / 100) ]
+  ask patches [
+    set pcolor ifelse-value (pycor &gt;= 0) [ifelse-value (pxcor &lt; 0) [93] [103]] [ifelse-value (pxcor &lt; 0) [13] [53]]
+    if pxcor = 0 or pycor = 0 [ set pcolor 1 ]
+  ]
+  ask patch -3 14 [ set plabel "CLASSES" ]
+  ask patch 22 14 [ set plabel "DORTOIR" ]
+  ask patch -3 -2 [ set plabel "REPOS" ]
+  ask patch 22 -2 [ set plabel "INFIRMERIE" ]
+  random-seed graine
+  create-turtles population [
+    set etat "S" set besoin? false set lit? false set size 0.84
+  ]
+  ask n-of initiaux turtles [ set etat "I" set besoin? (random-float 100 &lt; soins-pct) ]
+  ask n-of (round ((population - initiaux) * couverture / 100)) (turtles with [etat = "S"]) [ set etat "V" ]
+  set cumul initiaux
+  mesurer
+  reset-ticks
+end
+
+to-report reglages
+  report (list scenario population initiaux jours graine beta gamma vaccin-pct masque-pct isolement-pct soins-pct lits)
+end
+
+to go
+  if config != reglages [ user-message "Réinitialiser après modification." stop ]
+  if jour &gt;= jours [ stop ]
+  ; Les deux tirages se font sur la population du début de journée.
+  let risque 1 - exp (0 - beta * facteur * nb-i / population)
+  let entrants turtles with [etat = "S" and random-float 1 &lt; risque]
+  let sortants turtles with [etat = "I" and random-float 1 &lt; gamma]
+  ask sortants [ set etat "R" set besoin? false set lit? false ]
+  ask entrants [ set etat "I" set besoin? (random-float 100 &lt; soins-pct) ]
+  set cumul cumul + count entrants
+  set jour jour + 1
+  mesurer
+  tick
+end
+
+to mesurer
+  set nb-s count turtles with [etat = "S"]
+  set nb-i count turtles with [etat = "I"]
+  set nb-r count turtles with [etat = "R"]
+  set nb-v count turtles with [etat = "V"]
+  set demande count turtles with [besoin?]
+  with-local-randomness [
+    let attente turtles with [besoin? and not lit?]
+    let libres capacite - count turtles with [lit?]
+    ask n-of (min (list libres (count attente))) attente [ set lit? true ]
+    ask turtles [
+      set color (ifelse-value lit? [yellow] etat = "I" [orange] etat = "V" [violet + 2] etat = "R" [sky] [green + 2])
+      let colonne ifelse-value (etat = "I") [lit?] [who mod 2 = 0]
+      setxy ((ifelse-value colonne [1] [-1]) * (1 + random-float 22))
+            (ifelse-value (etat = "I") [-14 + random-float 11] [1 + random-float 12])
+    ]
+  ]
+  set nb-h count turtles with [lit?]
+  set manque demande - nb-h
+  set deficit deficit + manque
+  if nb-i &gt; pic [ set pic nb-i set jour-pic jour ]
+  if nb-i = 0 and fin-vague = -1 [ set fin-vague jour ]
+  if (nb-s + nb-i + nb-r + nb-v != population or nb-h &gt; capacite or demande &gt; nb-i or cumul != nb-r + nb-i or manque &lt; 0)
+    [ error "Bilan incohérent" ]
+end
+
+to-report occupation
+  if capacite = 0 [ report "—" ]
+  report precision (100 * nb-h / capacite) 1
+end
+
+to-report ajustement
+  report exp (-0.10608581 * jour ^ 2 + 1.39188816 * jour + 1.05803317)
+end
+</code>
+  <widgets>
+    <view x="260" wrappingAllowedX="false" y="62" frameRate="3" minPycor="-15" height="314" showTickCounter="true" patchSize="10" fontSize="14" wrappingAllowedY="false" width="474" tickCounterLabel="jours" maxPycor="15" updateMode="1" maxPxcor="23" minPxcor="-23" />
+    <note x="5" y="9" width="250" height="31" fontSize="14" markdown="false" backgroundDark="0" backgroundLight="0" textColorDark="-1" textColorLight="-16777216">INTERNAT   /   1978</note>
+    <chooser x="5" y="42" width="242" height="58" variable="scenario" display="scenario" current="0">
+      <choice type="string" value="Reference" />
+      <choice type="string" value="Vaccination" />
+      <choice type="string" value="Masques" />
+      <choice type="string" value="Isolement" />
+      <choice type="string" value="Combinaison" />
+      <choice type="string" value="Lits limites" />
+      <choice type="string" value="Libre" />
+    </chooser>
+    <slider x="5" y="105" width="242" height="51" variable="population" display="population" min="100" max="1000" step="1" default="763" direction="Horizontal" />
+    <slider x="5" y="160" width="242" height="51" variable="initiaux" display="initiaux" min="0" max="50" step="1" default="3" direction="Horizontal" />
+    <slider x="5" y="215" width="242" height="51" variable="jours" display="jours" min="13" max="90" step="1" default="30" direction="Horizontal" />
+    <slider x="5" y="270" width="242" height="51" variable="graine" display="graine" min="1" max="100" step="1" default="42" direction="Horizontal" />
+    <slider x="5" y="325" width="242" height="51" variable="beta" display="beta" min="0" max="3" step="0.1" default="1.8" direction="Horizontal" />
+    <slider x="5" y="380" width="242" height="51" variable="gamma" display="gamma" min="0" max="1" step="0.05" default="0.5" direction="Horizontal" />
+    <slider x="5" y="435" width="242" height="51" variable="vaccin-pct" display="vaccin-pct" min="0" max="100" step="5" default="30" direction="Horizontal" />
+    <slider x="5" y="490" width="242" height="51" variable="masque-pct" display="masque-pct" min="0" max="100" step="5" default="20" direction="Horizontal" />
+    <slider x="5" y="545" width="242" height="51" variable="isolement-pct" display="isolement-pct" min="0" max="100" step="5" default="25" direction="Horizontal" />
+    <slider x="5" y="600" width="242" height="51" variable="soins-pct" display="soins-pct" min="0" max="100" step="5" default="10" direction="Horizontal" />
+    <slider x="5" y="655" width="242" height="51" variable="lits" display="lits" min="0" max="100" step="1" default="20" direction="Horizontal" />
+    <button x="260" y="6" width="153" height="46" display="Initialiser" forever="false" disableUntilTicks="false" kind="Observer">setup</button>
+    <button x="420" y="6" width="153" height="46" display="Un jour" forever="false" disableUntilTicks="true" kind="Observer">go</button>
+    <button x="580" y="6" width="153" height="46" display="Lecture / Pause" forever="true" disableUntilTicks="true" kind="Observer">go</button>
+    <monitor x="260" y="388" width="115" height="60" precision="0" display="S  Susceptibles" fontSize="11">nb-s</monitor>
+    <monitor x="380" y="388" width="115" height="60" precision="0" display="I  Infectieux" fontSize="11">nb-i</monitor>
+    <monitor x="500" y="388" width="115" height="60" precision="0" display="R  Retirés" fontSize="11">nb-r</monitor>
+    <monitor x="620" y="388" width="115" height="60" precision="0" display="V  Vaccinés" fontSize="11">nb-v</monitor>
+    <monitor x="260" y="453" width="115" height="60" precision="0" display="Lits pris" fontSize="11">nb-h</monitor>
+    <monitor x="380" y="453" width="115" height="60" precision="0" display="Lits libres" fontSize="11">capacite - nb-h</monitor>
+    <monitor x="500" y="453" width="115" height="60" precision="1" display="Occupation %" fontSize="11">occupation</monitor>
+    <monitor x="620" y="453" width="115" height="60" precision="0" display="Sans lit*" fontSize="11">manque</monitor>
+    <monitor x="260" y="518" width="115" height="60" precision="0" display="Pic de I" fontSize="11">pic</monitor>
+    <monitor x="380" y="518" width="115" height="60" precision="0" display="Jour du pic" fontSize="11">jour-pic</monitor>
+    <monitor x="500" y="518" width="115" height="60" precision="0" display="Cas cumulés" fontSize="11">cumul</monitor>
+    <monitor x="620" y="518" width="115" height="60" precision="0" display="Fin (jour)" fontSize="11">ifelse-value (fin-vague &lt; 0) ["—"] [fin-vague]</monitor>
+    <monitor x="260" y="583" width="115" height="60" precision="0" display="Demande" fontSize="11">demande</monitor>
+    <monitor x="380" y="583" width="115" height="60" precision="0" display="Déficit cumulé" fontSize="11">deficit</monitor>
+    <monitor x="500" y="583" width="115" height="60" precision="0" display="Jour" fontSize="11">jour</monitor>
+    <monitor x="620" y="583" width="115" height="60" precision="0" display="Capacité" fontSize="11">capacite</monitor>
+    <note x="260" y="652" width="480" height="31" fontSize="14" markdown="false" backgroundDark="0" backgroundLight="0" textColorDark="-1" textColorLight="-16777216">* Besoin de soins en attente. Déficit en élèves-jours.</note>
+    <plot x="747" y="5" width="435" height="227" display="01    Population simulée" xAxis="Jour" yAxis="Élèves" legend="true" xMin="0" xMax="30" yMin="0" yMax="800" autoPlotX="true" autoPlotY="true">
+      <setup />
+      <update />
+      <pen interval="1.0" mode="0" color="-10899396" display="S" legend="true">
+        <setup />
+        <update>plot nb-s</update>
+      </pen>
+      <pen interval="1.0" mode="0" color="-955883" display="I" legend="true">
+        <setup />
+        <update>plot nb-i</update>
+      </pen>
+      <pen interval="1.0" mode="0" color="-13791810" display="R" legend="true">
+        <setup />
+        <update>plot nb-r</update>
+      </pen>
+      <pen interval="1.0" mode="0" color="-8630108" display="V" legend="true">
+        <setup />
+        <update>plot nb-v</update>
+      </pen>
+    </plot>
+    <plot x="747" y="239" width="435" height="227" display="02    Infirmerie" xAxis="Jour" yAxis="Élèves" legend="true" xMin="0" xMax="30" yMin="0" yMax="35" autoPlotX="true" autoPlotY="true">
+      <setup />
+      <update />
+      <pen interval="1.0" mode="0" color="-2674135" display="Demande" legend="true">
+        <setup />
+        <update>plot demande</update>
+      </pen>
+      <pen interval="1.0" mode="0" color="-10899396" display="Lits pris" legend="true">
+        <setup />
+        <update>plot nb-h</update>
+      </pen>
+      <pen interval="1.0" mode="0" color="-13345367" display="Capacité" legend="true">
+        <setup />
+        <update>plot capacite</update>
+      </pen>
+    </plot>
+    <plot x="747" y="473" width="435" height="227" display="03    Archives • élèves alités" xAxis="Jour" yAxis="Élèves" legend="true" xMin="0" xMax="13" yMin="0" yMax="320" autoPlotX="false" autoPlotY="true">
+      <setup />
+      <update />
+      <pen interval="1.0" mode="2" color="-2674135" display="Relevés" legend="true">
+        <setup />
+        <update>if jour &lt; 14 [ plot item jour archives ]</update>
+      </pen>
+      <pen interval="1.0" mode="0" color="-13345367" display="Ajustement" legend="true">
+        <setup />
+        <update>if jour &lt; 14 [ plot ajustement ]</update>
+      </pen>
+    </plot>
+  </widgets>
+  <info>## INTERNAT • 1978
+Choisir un scénario, cliquer sur Initialiser puis Lecture. Un pas représente un jour.
+Les disques verts sont susceptibles, les violets vaccinés et protégés, les bleus retirés, les orange infectieux sans lit et les jaunes infectieux en infirmerie.
+Les zones illustrent les états. La proximité graphique ne règle pas les contacts.
+
+## RÉGLAGES
+Vaccination utilise vaccin-pct. Masques et Isolement utilisent les réductions masque-pct et isolement-pct. Combinaison active les trois. Lits limites fixe 5 lits. Libre active les trois curseurs même à zéro.
+soins-pct est la proportion attendue des infectieux ayant besoin d'un lit. Les hospitalisés restent inclus dans I. Les hypothèses sont fictives.
+
+## ARCHIVES
+Le dernier graphique représente les 14 relevés des élèves alités et leur ajustement descriptif. Source outbreaks, influenza_england_1978_school. Les données ne mesurent pas directement les infectieux.
+</info>
+  <turtleShapes>
+    <shape name="default" rotatable="false" editableColorIndex="0">
+      <circle x="0" y="0" marked="true" color="-1920102913" diameter="300" filled="true" />
+    </shape>
+  </turtleShapes>
+  <linkShapes>
+    <shape name="default" curviness="0.0">
+      <lines>
+        <line x="-0.2" visible="false">
+          <dash value="0.0" />
+          <dash value="1.0" />
+        </line>
+        <line x="0.0" visible="true">
+          <dash value="1.0" />
+          <dash value="0.0" />
+        </line>
+        <line x="0.2" visible="false">
+          <dash value="0.0" />
+          <dash value="1.0" />
+        </line>
+      </lines>
+      <indicator>
+        <shape name="link direction" rotatable="true" editableColorIndex="0">
+          <line endX="90" startY="150" marked="true" color="-1920102913" endY="180" startX="150" />
+          <line endX="210" startY="150" marked="true" color="-1920102913" endY="180" startX="150" />
+        </shape>
+      </indicator>
+    </shape>
+  </linkShapes>
+  <previewCommands>
+setup
+repeat 5 [ go ]
+</previewCommands>
+  <experiments>
+    <experiment name="comparaison" repetitions="1" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="30">
+      <preExperiment />
+      <setup>setup</setup>
+      <go>go</go>
+      <postExperiment />
+      <runMetricsCondition />
+      <metrics>
+        <metric>jour</metric>
+        <metric>nb-s</metric>
+        <metric>nb-i</metric>
+        <metric>nb-r</metric>
+        <metric>nb-v</metric>
+        <metric>demande</metric>
+        <metric>nb-h</metric>
+        <metric>manque</metric>
+        <metric>deficit</metric>
+        <metric>pic</metric>
+        <metric>jour-pic</metric>
+        <metric>cumul</metric>
+        <metric>fin-vague</metric>
+      </metrics>
+      <constants>
+        <enumeratedValueSet variable="scenario">
+          <value value="&quot;Reference&quot;" />
+          <value value="&quot;Vaccination&quot;" />
+          <value value="&quot;Masques&quot;" />
+          <value value="&quot;Isolement&quot;" />
+          <value value="&quot;Combinaison&quot;" />
+          <value value="&quot;Lits limites&quot;" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="graine">
+          <value value="1" />
+          <value value="2" />
+          <value value="3" />
+          <value value="4" />
+          <value value="5" />
+          <value value="6" />
+          <value value="7" />
+          <value value="8" />
+          <value value="9" />
+          <value value="10" />
+          <value value="11" />
+          <value value="12" />
+          <value value="13" />
+          <value value="14" />
+          <value value="15" />
+          <value value="16" />
+          <value value="17" />
+          <value value="18" />
+          <value value="19" />
+          <value value="20" />
+        </enumeratedValueSet>
+      </constants>
+      <subExperiments />
+    </experiment>
+    <experiment name="demonstration" repetitions="1" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="30">
+      <preExperiment />
+      <setup>setup</setup>
+      <go>go</go>
+      <postExperiment />
+      <runMetricsCondition />
+      <metrics>
+        <metric>jour</metric>
+        <metric>nb-s</metric>
+        <metric>nb-i</metric>
+        <metric>nb-r</metric>
+        <metric>nb-v</metric>
+        <metric>demande</metric>
+        <metric>nb-h</metric>
+        <metric>manque</metric>
+        <metric>deficit</metric>
+        <metric>pic</metric>
+        <metric>jour-pic</metric>
+        <metric>cumul</metric>
+        <metric>fin-vague</metric>
+      </metrics>
+      <constants />
+      <subExperiments />
+    </experiment>
+    <experiment name="limites" repetitions="1" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="30">
+      <preExperiment />
+      <setup>setup</setup>
+      <go>go</go>
+      <postExperiment />
+      <runMetricsCondition />
+      <metrics>
+        <metric>jour</metric>
+        <metric>nb-s</metric>
+        <metric>nb-i</metric>
+        <metric>nb-r</metric>
+        <metric>nb-v</metric>
+        <metric>demande</metric>
+        <metric>nb-h</metric>
+        <metric>manque</metric>
+        <metric>deficit</metric>
+        <metric>pic</metric>
+        <metric>jour-pic</metric>
+        <metric>cumul</metric>
+        <metric>fin-vague</metric>
+      </metrics>
+      <constants>
+        <enumeratedValueSet variable="initiaux">
+          <value value="0" />
+          <value value="3" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="lits">
+          <value value="0" />
+          <value value="20" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="beta">
+          <value value="0" />
+          <value value="1.8" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="gamma">
+          <value value="0" />
+          <value value="1" />
+        </enumeratedValueSet>
+      </constants>
+      <subExperiments />
+    </experiment>
+  </experiments>
+</model>
