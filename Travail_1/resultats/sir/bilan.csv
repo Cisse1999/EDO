@@ -1,0 +1,10 @@
+﻿Pas;Méthode;Dernier temps;Erreur absolue maximale;Statut
+0.1;Euler;120.0;;OK
+0.1;RK2;120.0;;OK
+0.1;RK4;120.0;;OK
+1;Euler;120.0;;OK
+1;RK2;120.0;;OK
+1;RK4;120.0;;OK
+10;Euler;120.0;;OK
+10;RK2;120.0;;OK
+10;RK4;120.0;;OK
