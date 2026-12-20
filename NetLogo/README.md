@@ -4,7 +4,7 @@
 
 ## Démonstration
 
-1. Décompresser le dossier. Dans NetLogo Desktop 6.4.0, ouvrir Grippe.nlogo avec File > Open. Le modèle contient les données nécessaires.
+1. Décompresser le dossier. Dans NetLogo Desktop 7.0.4, ouvrir Grippe.nlogox avec File > Open. Le modèle contient les données nécessaires.
 2. Cliquer sur Initialiser puis sur Un jour cinq fois. Au 27 janvier, le relevé atteint 298 alités. Observer le graphique inférieur.
 3. Cliquer sur Lecture / Pause pour terminer au jour 13. Le suivi se termine le 4 février même si des agents restent infectieux.
 4. Changer la graine, réinitialiser et recommencer. Comparer les pics simulés. Le graphique historique reste identique.

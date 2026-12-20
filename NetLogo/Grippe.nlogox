@@ -1,0 +1,179 @@
+<?xml version='1.0' encoding='utf-8'?>
+<model version="NetLogo 7.0.4" snapToGrid="true">
+  <code>globals [releves jour pic jour-pic]
+turtles-own [etat prochain]
+
+to setup
+  clear-all
+  random-seed graine
+  set releves [3 8 26 76 225 298 258 233 189 128 68 29 14 4]
+  ask patches [ set pcolor 1 ]
+  create-turtles 763 [
+    setxy ((who mod 35) - 17) (10 - floor (who / 35))
+    set etat "S"
+    set size 0.83
+  ]
+  ask n-of 3 turtles [ set etat "I" ]
+  set pic 3
+  afficher
+  reset-ticks
+end
+
+to go
+  if jour &gt;= 13 [ stop ]
+  ; Tous les agents utilisent le même état de départ.
+  let proportion (infectieux / count turtles)
+  ask turtles [
+    set prochain etat
+    if etat = "S" and random-float 1 &lt; (1 - exp (0 - beta * proportion))
+      [ set prochain "I" ]
+    if etat = "I" and random-float 1 &lt; gamma
+      [ set prochain "R" ]
+  ]
+  ask turtles [ set etat prochain ]
+  set jour jour + 1
+  if infectieux &gt; pic [ set pic infectieux set jour-pic jour ]
+  afficher
+  tick
+end
+
+to afficher
+  ask turtles [
+    if etat = "S" [ set color turquoise ]
+    if etat = "I" [ set color orange ]
+    if etat = "R" [ set color sky ]
+  ]
+  if (susceptibles + infectieux + retires) != 763 [ error "Population incohérente" ]
+end
+
+to-report susceptibles
+  report count turtles with [etat = "S"]
+end
+to-report infectieux
+  report count turtles with [etat = "I"]
+end
+to-report retires
+  report count turtles with [etat = "R"]
+end
+to-report alites
+  report item jour releves
+end
+to-report ajustement
+  report exp (-0.10608581 * jour ^ 2 + 1.39188816 * jour + 1.05803317)
+end
+</code>
+  <widgets>
+    <view x="5" wrappingAllowedX="false" y="120" frameRate="2.0" minPycor="-11" height="334" showTickCounter="true" patchSize="15" fontSize="14" wrappingAllowedY="false" width="529" tickCounterLabel="jours" maxPycor="10" updateMode="1" maxPxcor="17" minPxcor="-17" />
+    <button x="5" y="5" height="46" disableUntilTicks="false" forever="false" kind="Observer" width="172" display="Initialiser">setup</button>
+    <button x="183" y="5" height="46" disableUntilTicks="true" forever="false" kind="Observer" width="172" display="Un jour">go</button>
+    <button x="361" y="5" height="46" disableUntilTicks="true" forever="true" kind="Observer" width="172" display="Lecture / Pause">go</button>
+    <slider x="5" step="0.1" y="58" max="4" width="172" display="beta" height="55" min="0" direction="Horizontal" default="1.8" variable="beta" />
+    <slider x="183" step="0.05" y="58" max="1" width="172" display="gamma" height="55" min="0" direction="Horizontal" default="0.5" variable="gamma" />
+    <slider x="361" step="1" y="58" max="100" width="172" display="graine" height="55" min="0" direction="Horizontal" default="42" variable="graine" />
+    <monitor x="5" precision="0" y="465" height="65" fontSize="11" width="172" display="S • sensibles">susceptibles</monitor>
+    <monitor x="183" precision="0" y="465" height="65" fontSize="11" width="172" display="I • infectieux">infectieux</monitor>
+    <monitor x="361" precision="0" y="465" height="65" fontSize="11" width="172" display="R • retirés">retires</monitor>
+    <monitor x="5" precision="0" y="535" height="65" fontSize="11" width="172" display="Alités observés">alites</monitor>
+    <monitor x="183" precision="0" y="535" height="65" fontSize="11" width="172" display="Pic simulé">pic</monitor>
+    <monitor x="361" precision="0" y="535" height="65" fontSize="11" width="172" display="Jour du pic">jour-pic</monitor>
+    <plot x="545" autoPlotX="false" yMax="800" autoPlotY="false" yAxis="Effectif" y="5" xMin="0.0" height="293" legend="true" xMax="13" yMin="0.0" width="500" xAxis="Jour" display="Simulation SIR • 763 élèves">
+      <setup />
+      <update />
+      <pen interval="1.0" mode="0" display="S" color="-10899396" legend="true">
+        <setup />
+        <update>plot susceptibles</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="I" color="-955883" legend="true">
+        <setup />
+        <update>plot infectieux</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="R" color="-13791810" legend="true">
+        <setup />
+        <update>plot retires</update>
+      </pen>
+    </plot>
+    <plot x="545" autoPlotX="false" yMax="320" autoPlotY="false" yAxis="Effectif" y="307" xMin="0.0" height="293" legend="true" xMax="13" yMin="0.0" width="500" xAxis="Jour" display="Élèves alités • données et ajustement">
+      <setup />
+      <update />
+      <pen interval="1.0" mode="2" display="Relevés" color="-2674135" legend="true">
+        <setup />
+        <update>plot alites</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Gaussienne" color="-13345367" legend="true">
+        <setup />
+        <update>plot ajustement</update>
+      </pen>
+    </plot>
+  </widgets>
+  <info>
+## UTILISATION
+Initialiser puis Un jour ou Lecture / Pause. Jour 0 = 22 janvier 1978.
+Réinitialiser après chaque changement de paramètres.
+
+## DEUX LECTURES
+En haut, expérience SIR pédagogique en population homogène. Chaque disque
+représente un élève simulé. La position est un simple repère visuel.
+En bas, effectifs réellement alités et ajustement descriptif gaussien.
+Être alité et être infectieux sont deux états distincts.
+
+## PARAMÈTRES
+beta pondère la proportion infectieuse. gamma est la probabilité quotidienne
+de retrait. graine fixe la suite aléatoire. Les valeurs sont illustratives.
+Les 3 agents initiaux sont une hypothèse. Aucun élève réel n'est identifié.
+
+## SOURCE
+British Medical Journal (1978), Influenza in a boarding school, p. 578.
+Série influenza_england_1978_school du paquet outbreaks, colonne in_bed.
+</info>
+  <turtleShapes>
+    <shape name="default" rotatable="false" editableColorIndex="0">
+      <circle x="0" y="0" marked="true" color="-1920102913" diameter="300" filled="true" />
+    </shape>
+  </turtleShapes>
+  <linkShapes>
+    <shape name="default" curviness="0.0">
+      <lines>
+        <line x="-0.2" visible="false">
+          <dash value="0.0" />
+          <dash value="1.0" />
+        </line>
+        <line x="0.0" visible="true">
+          <dash value="1.0" />
+          <dash value="0.0" />
+        </line>
+        <line x="0.2" visible="false">
+          <dash value="0.0" />
+          <dash value="1.0" />
+        </line>
+      </lines>
+      <indicator>
+        <shape name="link direction" rotatable="true" editableColorIndex="0">
+          <line endX="90" startY="150" marked="true" color="-1920102913" endY="180" startX="150" />
+          <line endX="210" startY="150" marked="true" color="-1920102913" endY="180" startX="150" />
+        </shape>
+      </indicator>
+    </shape>
+  </linkShapes>
+  <previewCommands>
+setup
+repeat 5 [ go ]
+</previewCommands>
+  <experiments>
+    <experiment name="controle" repetitions="1" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="13">
+      <preExperiment />
+      <setup>setup</setup>
+      <go>go</go>
+      <postExperiment />
+      <runMetricsCondition />
+      <metrics>
+        <metric>jour</metric>
+        <metric>susceptibles</metric>
+        <metric>infectieux</metric>
+        <metric>retires</metric>
+        <metric>alites</metric>
+        <metric>ajustement</metric>
+      </metrics>
+      <subExperiments />
+    </experiment>
+  </experiments>
+</model>
